@@ -250,6 +250,9 @@ input,select{font-size:16px;min-height:46px}
 .pages .cn{font-size:.78rem;color:var(--mut);font-weight:600}
 .pages .nd{position:absolute;top:8px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--ac)}
 .chips[hidden]{display:none}
+.tchips{margin-top:0}
+.tchips button{padding:6px 13px;font-size:.86rem}
+.chips button .i{width:15px;height:15px;margin:0}
 .secpick{margin-bottom:12px}
 .hbtns{display:flex;gap:8px}
 .bbadge{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--ac);color:var(--onac);font-size:.72rem;font-weight:800;display:grid;place-items:center;border:2px solid var(--bg);font-variant-numeric:tabular-nums}
@@ -293,6 +296,7 @@ input,select{font-size:16px;min-height:46px}
     <button id="ftog" class="ico sm" type="button" aria-label="Filtry" title="Filtry"><i data-i="sliders"></i></button>
   </div>
   <div class="chips" id="chips"></div>
+  <div class="chips tchips" id="tchips"></div>
   <div class="bar2" id="bar2" hidden>
     <select id="sort" aria-label="Řazení"><option value="new">Nejnovější</option><option value="best">Nejlépe hodnocené</option><option value="az">Podle abecedy</option></select>
     <select id="ff" aria-label="Filtr"><option value="">Všechna jídla</option><option value="unrated">Bez hodnocení</option><option value="rated">S hodnocením</option><option value="photo">S fotkou</option><option value="nophoto">Bez fotky</option></select>
@@ -341,6 +345,7 @@ input,select{font-size:16px;min-height:46px}
         <div class="full"><label for="name">Název jídla</label><input type="text" id="name" list="dn" autocapitalize="sentences" autocomplete="off"><datalist id="dn"></datalist></div>
         <div><label for="date">Datum</label><input type="date" id="date"></div>
         <div><label for="price">Cena</label><input type="text" id="price" placeholder="120 Kč" inputmode="decimal" autocomplete="off"></div>
+        <div><label for="atype">Typ</label><select id="atype"></select></div>
         <div id="supw"><label for="sup">Dodavatel</label><select id="sup"><option value="">—</option><option>Soused</option><option>Hlaváček</option><option>Karl</option><option>Zelená</option></select></div>
       </div>
       <label class="addph" id="mph"><i data-i="camera"></i>Přidat fotky jídla<input type="file" id="mphoto" accept="image/*" multiple></label> <span class="meta" id="mphname"></span>
@@ -351,6 +356,7 @@ input,select{font-size:16px;min-height:46px}
         <div class="full"><label for="ename">Název jídla</label><input type="text" id="ename" autocapitalize="sentences" autocomplete="off"></div>
         <div><label for="edate">Datum</label><input type="date" id="edate"></div>
         <div><label for="eprice">Cena</label><input type="text" id="eprice" placeholder="120 Kč" inputmode="decimal" autocomplete="off"></div>
+        <div><label for="etype">Typ</label><select id="etype"></select></div>
         <div><label for="esec">Sekce</label><select id="esec"></select></div>
         <div id="esupw"><label for="esup">Dodavatel</label><select id="esup"><option value="">—</option><option>Soused</option><option>Hlaváček</option><option>Karl</option><option>Zelená</option></select></div>
       </div>
@@ -408,6 +414,7 @@ input,select{font-size:16px;min-height:46px}
     bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     grid:'<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/>',
     rows:'<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/>',
+    cake:'<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3M12 8v3M17 8v3"/><path d="M7 4h.01M12 4h.01M17 4h.01"/>',
     chevl:'<path d="m15 18-6-6 6-6"/>',
     chevr:'<path d="m9 18 6-6-6-6"/>',
   };
@@ -435,6 +442,7 @@ input,select{font-size:16px;min-height:46px}
   function openAdd(){
     $('optedit').hidden=true;$('optman').hidden=false;$('shtitle').textContent='Přidat jídlo';
     $('asec').value=page;syncSup();$('secpick').hidden=false;
+    typeTouched=false;$('atype').value=guessKind($('name').value,'');
     $('sheet').hidden=false;syncBody();
   }
   var editId=null;
@@ -442,6 +450,7 @@ input,select{font-size:16px;min-height:46px}
     v=v||{};editId=l.id;
     $('ename').value=v.name!=null?v.name:(l.name||'');$('edate').value=v.date!=null?v.date:(l.date||'');
     $('eprice').value=v.price!=null?v.price:(l.price||'');$('esup').value=v.supplier!=null?v.supplier:(l.supplier||'');
+    $('etype').value=v.kind!=null?v.kind:kindOf(l);
     $('esec').value=v.sec!=null?v.sec:secOf(l);$('esupw').hidden=$('esec').value!=='qs';
     $('secpick').hidden=true;
     $('shtitle').textContent='Upravit jídlo';$('optman').hidden=true;$('optedit').hidden=false;
@@ -473,6 +482,21 @@ input,select{font-size:16px;min-height:46px}
     else if(!$('lb').hidden&&e.key==='ArrowLeft')lbMove(-1);
     else if(!$('lb').hidden&&e.key==='ArrowRight')lbMove(1);
   });
+
+  /* ---------- typ jídla: polévka / jídlo / dezert ---------- */
+  var KINDS=[{k:'soup',n:'Polévka',p:'Polévky',ic:'soup'},{k:'meal',n:'Jídlo',p:'Jídla',ic:'utensils'},{k:'dessert',n:'Dezert',p:'Dezerty',ic:'cake'}];
+  function guessKind(name,code){
+    name=String(name||'');code=String(code||'');
+    if(/^Pol[eé]v/i.test(code)||/pol[eé]vk|vývar|kaldoun|krém\b|zelňačk|gulášovk|bramborač|bulion|boršč|dršťkov/i.test(name))return 'soup';
+    if(/\bD\d{1,2}\b/.test(code)||/dezert|dort|koláč|buchty|buchtičk|palačink|zmrzlin|pudink|rohlíč|štrúdl|štrudl|lívanc|cheesecake|tiramisu|brownie|koblih|trdeln|bábovk|makovec|nákyp/i.test(name))return 'dessert';
+    return 'meal';
+  }
+  function kindOf(l){return l.kind||guessKind(l.name,l.code)}
+  function kindInfo(k){return KINDS.filter(function(x){return x.k===k})[0]||KINDS[1]}
+  [$('atype'),$('etype')].forEach(function(sel){KINDS.forEach(function(x){var o=document.createElement('option');o.value=x.k;o.textContent=x.n;sel.appendChild(o)})});
+  var typeTouched=false;
+  $('atype').onchange=function(){typeTouched=true};
+  $('name').addEventListener('input',function(){if(!typeTouched)$('atype').value=guessKind(this.value,'')});
 
   /* ---------- sekce (stránky): QS, Moc, Burger ---------- */
   var SECS=[{k:'qs',n:'QS'},{k:'moc',n:'Moc'},{k:'burger',n:'Burger'}];
@@ -521,7 +545,7 @@ input,select{font-size:16px;min-height:46px}
 
   /* ---------- data a synchronizace ---------- */
   var data={lunches:{},ratings:{},photos:{}}, sha=null, pend=0;
-  var lunches=[], ratings=[], photos=[], drafts={}, openIds={}, supF='', photoCache={}, pending=false, loaded=false, dataOk=false, fresh={}, view=(store('obedyView')==='tiles'?'tiles':'cards'), detailId=null;
+  var lunches=[], ratings=[], photos=[], drafts={}, openIds={}, supF='', photoCache={}, pending=false, loaded=false, dataOk=false, fresh={}, view=(store('obedyView')==='tiles'?'tiles':'cards'), detailId=null, typeF='';
   function norm3(d){['lunches','ratings','photos'].forEach(function(n){d[n]=d[n]||{}});return d}
   function arr(o){return Object.keys(o||{}).map(function(id){return Object.assign({id:id},o[id])})}
   function fire(){lunches=arr(data.lunches);ratings=arr(data.ratings);photos=arr(data.photos);render()}
@@ -646,8 +670,11 @@ input,select{font-size:16px;min-height:46px}
       if(!isNaN(pmin)||!isNaN(pmax)){var pn=priceNum(l);if(pn==null)return false;if(!isNaN(pmin)&&pn<pmin)return false;if(!isNaN(pmax)&&pn>pmax)return false}
       return true;
     });
-    var cnt={'':base.length};
-    base.forEach(function(l){var k=l.supplier||'-';cnt[k]=(cnt[k]||0)+1;if(fresh[l.id])cnt['#new']=(cnt['#new']||0)+1});
+    var passSup=function(l){if(!supF)return true;if(supF==='#new')return !!fresh[l.id];if(supF==='-')return !l.supplier;return l.supplier===supF};
+    var passType=function(l){return !typeF||kindOf(l)===typeF};
+    var bt=base.filter(passType);
+    var cnt={'':bt.length};
+    bt.forEach(function(l){var k=l.supplier||'-';cnt[k]=(cnt[k]||0)+1;if(fresh[l.id])cnt['#new']=(cnt['#new']||0)+1});
     var ch=$('chips');ch.innerHTML='';
     [['','Všichni'],['#new','Nové']].concat(isQs?[['Soused','Soused'],['Hlaváček','Hlaváček'],['Karl','Karl'],['Zelená','Zelená'],['-','Bez dodavatele']]:[]).forEach(function(c){
       if((c[0]==='-'||c[0]==='#new')&&!cnt[c[0]])return;
@@ -657,7 +684,16 @@ input,select{font-size:16px;min-height:46px}
       ch.appendChild(b);
     });
     ch.hidden=ch.children.length<=1;
-    var arr2=base.filter(function(l){if(!supF)return true;if(supF==='#new')return !!fresh[l.id];if(supF==='-')return !l.supplier;return l.supplier===supF});
+    var arr2=base.filter(function(l){return passSup(l)&&passType(l)});
+    var tc=$('tchips');tc.innerHTML='';
+    var bs=base.filter(passSup),tcnt={'':bs.length};
+    bs.forEach(function(l){var k=kindOf(l);tcnt[k]=(tcnt[k]||0)+1});
+    [{k:'',p:'Vše',ic:''}].concat(KINDS).forEach(function(x){
+      var b=document.createElement('button');b.type='button';b.className=typeF===x.k?'on':'';
+      b.innerHTML=(x.ic?ic(x.ic):'')+esc(x.p)+' <span class="cn">'+(tcnt[x.k]||0)+'</span>';
+      b.onclick=function(){typeF=x.k;render()};
+      tc.appendChild(b);
+    });
     var s=$('sort').value;
     arr2.sort(function(a,b){
       if(s==='best')return avg(b)-avg(a)||(b.date||'').localeCompare(a.date||'');
@@ -723,14 +759,14 @@ input,select{font-size:16px;min-height:46px}
   function tile(l,rs,ph,av){
     ph=ph.slice().sort(function(x,y){return (x.created||0)-(y.created||0)});
     if(l.photo)ph=[{url:l.photo}].concat(ph);
-    var key=SK[l.supplier]||'',fr=fresh[l.id],soup=/^Pol[eé]v/i.test(l.code||'')||/pol[eé]vk|vývar|kaldoun/i.test(l.name);
+    var key=SK[l.supplier]||'',fr=fresh[l.id],kd=kindOf(l),kinfo=kindInfo(kd);
     var a=document.createElement('article');a.className='tile'+(key?' s-'+key:'')+(fr?' fresh':'');a.dataset.lid=l.id;a.tabIndex=0;
     a.setAttribute('role','button');a.setAttribute('aria-label',l.name);
-    a.innerHTML='<div class="tph">'+(ph.length?'<img loading="lazy" src="'+esc(photoCache[ph[0].url]||ph[0].url)+'" alt="">':'<span class="emo">'+ic(soup?'soup':'utensils')+'</span>')+
+    a.innerHTML='<div class="tph">'+(ph.length?'<img loading="lazy" src="'+esc(photoCache[ph[0].url]||ph[0].url)+'" alt="">':'<span class="emo">'+ic(kinfo.ic)+'</span>')+
       (fr?'<span class="pill tl">Nové</span>':'')+
       (rs.length?'<span class="pill tr"><span class="star">★</span>'+fmt(av)+'</span>':'')+
       (ph.length>1?'<span class="pill bl">'+ph.length+'×</span>':'')+'</div>'+
-      '<div class="tb"><div class="tt">'+esc(l.name)+'</div><div class="tm">'+(l.price?'<b>'+esc(l.price)+'</b>':'')+(l.supplier?'<span><i class="dot s-'+key+'"></i> '+esc(l.supplier)+'</span>':'')+'</div></div>';
+      '<div class="tb"><div class="tt">'+esc(l.name)+'</div><div class="tm">'+(l.price?'<b>'+esc(l.price)+'</b>':'')+(l.supplier?'<span><i class="dot s-'+key+'"></i> '+esc(l.supplier)+'</span>':'')+(kd!=='meal'?'<span>'+esc(kinfo.n)+'</span>':'')+'</div></div>';
     a.onclick=function(){openDetail(l.id)};
     a.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openDetail(l.id)}};
     return a;
@@ -758,10 +794,10 @@ input,select{font-size:16px;min-height:46px}
     var key=SK[l.supplier]||'';
     var fr=fresh[l.id];
     var a=document.createElement('article');a.className='item'+(key?' s-'+key:'')+(fr?' fresh':'');a.dataset.lid=l.id;
-    var meta=[l.date,l.supplier?l.code:(l.code||l.place)].filter(Boolean).map(esc).join(' · ');
+    var kd=kindOf(l),kinfo=kindInfo(kd);
+    var meta=[kd!=='meal'?kinfo.n:'',l.date,l.supplier?l.code:(l.code||l.place)].filter(Boolean).map(esc).join(' · ');
     rs.sort(function(x,y){return (y.created||0)-(x.created||0)});
-    var soup=/^Pol[eé]v/i.test(l.code||'')||/pol[eé]vk|vývar|kaldoun/i.test(l.name);
-    a.innerHTML='<div class="cph'+(ph.length?' has':'')+'">'+(ph.length?'<div class="gal">'+urls.map(function(u){return '<img loading="lazy" src="'+esc(u)+'" alt="">'}).join('')+'</div>':'<span class="emo">'+ic(soup?'soup':'utensils')+'</span>')+
+    a.innerHTML='<div class="cph'+(ph.length?' has':'')+'">'+(ph.length?'<div class="gal">'+urls.map(function(u){return '<img loading="lazy" src="'+esc(u)+'" alt="">'}).join('')+'</div>':'<span class="emo">'+ic(kinfo.ic)+'</span>')+
       (ph.length>1?'<span class="pill bl cnt">1/'+ph.length+'</span>':'')+
       (l.supplier?'<span class="pill tl"><i class="dot s-'+key+'"></i>'+esc(l.supplier)+'</span>':'')+
       (rs.length?'<span class="pill tr"><span class="star">★</span>'+fmt(av)+'</span>':'')+
@@ -1016,7 +1052,7 @@ input,select{font-size:16px;min-height:46px}
       }else if(old){ids.push(null)}
       else{
         added++;var id=newId();ids.push(id);
-        var rec={name:x.name,price:x.price||'',code:x.code||'',supplier:sup,sec:sec,date:date,created:Date.now(),uid:uid};
+        var rec={name:x.name,price:x.price||'',code:x.code||'',supplier:sup,sec:sec,kind:x.kind||guessKind(x.name,x.code),date:date,created:Date.now(),uid:uid};
         plan.push(['a',id,rec]);(have[k]=have[k]||[]).push(Object.assign({},rec));
       }
     });
@@ -1031,7 +1067,7 @@ input,select{font-size:16px;min-height:46px}
     $('save').disabled=true;
     try{
       var sec=$('asec').value;
-      var r=await addLunches([{name:n,price:money($('price').value),code:'',supplier:$('sup').value}],$('date').value,sec);
+      var r=await addLunches([{name:n,price:money($('price').value),code:'',supplier:$('sup').value,kind:$('atype').value}],$('date').value,sec);
       if(sec!==page)setPage(sec);
       closeAdd();msg('Ukládám…',true);   // jídlo je na obrazovce hned, na pozadí se ukládá
       await r.done;
@@ -1066,7 +1102,7 @@ input,select{font-size:16px;min-height:46px}
     var old=lunches.filter(function(x){return x.id===id})[0];
     if(!old){closeAdd();return}
     var sec=$('esec').value;
-    var patch={name:n,date:$('edate').value,price:money($('eprice').value),supplier:sec==='qs'?$('esup').value:'',sec:sec};
+    var patch={name:n,date:$('edate').value,price:money($('eprice').value),supplier:sec==='qs'?$('esup').value:'',sec:sec,kind:$('etype').value};
     var before=strip(old);
     closeAdd();
     try{
