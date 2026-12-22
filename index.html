@@ -93,6 +93,8 @@ button:disabled{opacity:.45;cursor:default;box-shadow:none}
 .cph .gal::-webkit-scrollbar{display:none}
 .cph .gal img{position:static;flex:0 0 100%;width:100%;height:100%;scroll-snap-align:center;object-fit:cover;cursor:zoom-in;transform:none!important}
 .pill.bl{bottom:10px;left:10px}
+.archnote{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:color-mix(in srgb,var(--mut) 9%,var(--card));border:1px solid color-mix(in srgb,var(--mut) 28%,var(--bd));border-radius:var(--r);padding:12px 16px;margin-bottom:14px;font-size:.92rem}
+.archnote button{padding:9px 14px}
 .list.tiles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .tph{position:relative;aspect-ratio:1;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 34%,var(--card)),color-mix(in srgb,var(--c) 8%,var(--card)))}
 .tph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -311,6 +313,7 @@ input,select{font-size:16px;min-height:46px}
 </details>
 
 <section>
+  <div id="archnote"></div>
   <div class="list" id="list"></div>
   <div class="empty" id="empty" hidden><div class="big"><i data-i="utensils"></i></div><div id="emptytx">Zatím tu nejsou žádné obědy.</div><button id="emptyadd" type="button">Přidat první jídlo</button></div>
 </section>
@@ -441,7 +444,7 @@ input,select{font-size:16px;min-height:46px}
   }
   function openAdd(){
     $('optedit').hidden=true;$('optman').hidden=false;$('shtitle').textContent='Přidat jídlo';
-    $('asec').value=page;syncSup();$('secpick').hidden=false;
+    $('asec').value=SECS.some(function(x){return x.k===page&&!x.arch})?page:'qs';syncSup();$('secpick').hidden=false;
     typeTouched=false;$('atype').value=guessKind($('name').value,'');
     $('sheet').hidden=false;syncBody();
   }
@@ -449,9 +452,9 @@ input,select{font-size:16px;min-height:46px}
   function openEdit(l,v){
     v=v||{};editId=l.id;
     $('ename').value=v.name!=null?v.name:(l.name||'');$('edate').value=v.date!=null?v.date:(l.date||'');
-    $('eprice').value=v.price!=null?v.price:(l.price||'');$('esup').value=v.supplier!=null?v.supplier:(l.supplier||'');
+    $('eprice').value=v.price!=null?v.price:(l.price||'');fillSup($('esup'),(v.supplier!=null?v.supplier:l.supplier)||'');$('esup').value=v.supplier!=null?v.supplier:(l.supplier||'');
     $('etype').value=v.kind!=null?v.kind:kindOf(l);
-    $('esec').value=v.sec!=null?v.sec:secOf(l);$('esupw').hidden=$('esec').value!=='qs';
+    $('esec').value=v.sec!=null?v.sec:secOf(l);$('esupw').hidden=!supOk($('esec').value);
     $('secpick').hidden=true;
     $('shtitle').textContent='Upravit jídlo';$('optman').hidden=true;$('optedit').hidden=false;
     $('sheet').hidden=false;syncBody();
@@ -499,15 +502,15 @@ input,select{font-size:16px;min-height:46px}
   $('name').addEventListener('input',function(){if(!typeTouched)$('atype').value=guessKind(this.value,'')});
 
   /* ---------- sekce (stránky): QS, Moc, Burger ---------- */
-  var SECS=[{k:'qs',n:'QS'},{k:'moc',n:'Moc'},{k:'burger',n:'Burger'}];
+  var SECS=[{k:'qs',n:'QS'},{k:'moc',n:'Moc'},{k:'burger',n:'Burger'},{k:'archiv',n:'Archiv',arch:true}];
   function secOf(l){return l.sec||'qs'}   // jídla bez sekce patří do QS
   function secName(k){var x=SECS.filter(function(y){return y.k===k})[0];return x?x.n:k}
   function validSec(k){return SECS.some(function(y){return y.k===k})}
   var page=(function(){var h=(location.hash||'').slice(1);if(validSec(h))return h;var p=store('obedyPage');return validSec(p)?p:'qs'})();
-  [$('asec'),$('esec')].forEach(function(sel){SECS.forEach(function(x){var o=document.createElement('option');o.value=x.k;o.textContent=x.n;sel.appendChild(o)})});
+  [$('asec'),$('esec')].forEach(function(sel){SECS.forEach(function(x){if(sel.id==='asec'&&x.arch)return;var o=document.createElement('option');o.value=x.k;o.textContent=x.n;sel.appendChild(o)})});
   function syncSup(){$('supw').hidden=$('asec').value!=='qs'}
   $('asec').onchange=syncSup;
-  $('esec').onchange=function(){$('esupw').hidden=$('esec').value!=='qs'};
+  $('esec').onchange=function(){$('esupw').hidden=!supOk($('esec').value)};
   function setPage(k){
     if(!validSec(k))return;
     page=k;supF='';store('obedyPage',k);
@@ -533,6 +536,13 @@ input,select{font-size:16px;min-height:46px}
   var SUP={SOU:'Soused',HLA:'Hlaváček',KAR:'Karl',ZEL:'Zelená'};
   var SK={'Soused':'s','Hlaváček':'h','Karl':'k','Zelená':'z'};
   var SUPN=['Soused','Hlaváček','Karl','Zelená'];
+  var ENDED=['Hlaváček'];   // dodavatelé, kteří skončili: nenabízejí se u nových jídel, jejich jídla jdou do archivu
+  function supOk(sec){return sec==='qs'||sec==='archiv'}
+  function fillSup(sel,extra){
+    sel.innerHTML='<option value="">—</option>';
+    SUPN.filter(function(n){return ENDED.indexOf(n)<0||n===extra}).forEach(function(n){var o=document.createElement('option');o.value=n;o.textContent=n+(ENDED.indexOf(n)>-1?' (skončil)':'');sel.appendChild(o)});
+  }
+  fillSup($('sup'),'');
   function supOf(code){
     var c=String(code||''),m=c.match(/\b(SOU|HLA|KAR|ZEL)\b/);
     if(m)return SUP[m[1]];
@@ -659,7 +669,7 @@ input,select{font-size:16px;min-height:46px}
     var hasPh=function(l){return !!((P[l.id]||[]).length||l.photo)};
     var q=norm($('q').value),ff=$('ff').value,pmin=parseFloat($('pmin').value),pmax=parseFloat($('pmax').value);
     var inSec=lunches.filter(function(l){return secOf(l)===page});
-    var isQs=page==='qs';
+    var isQs=page==='qs',showSup=isQs||page==='archiv';
     var base=inSec.filter(function(l){
       if(q&&norm(l.name+' '+(l.code||'')+' '+(l.supplier||'')).indexOf(q)<0)return false;
       var n=(R[l.id]||[]).length;
@@ -676,7 +686,12 @@ input,select{font-size:16px;min-height:46px}
     var cnt={'':bt.length};
     bt.forEach(function(l){var k=l.supplier||'-';cnt[k]=(cnt[k]||0)+1;if(fresh[l.id])cnt['#new']=(cnt['#new']||0)+1});
     var ch=$('chips');ch.innerHTML='';
-    [['','Všichni'],['#new','Nové']].concat(isQs?[['Soused','Soused'],['Hlaváček','Hlaváček'],['Karl','Karl'],['Zelená','Zelená'],['-','Bez dodavatele']]:[]).forEach(function(c){
+    var supDefs=[];
+    if(showSup){
+      SUPN.forEach(function(n){if((isQs&&ENDED.indexOf(n)<0)||cnt[n]||supF===n)supDefs.push([n,n])});
+      supDefs.push(['-','Bez dodavatele']);
+    }
+    [['','Všichni'],['#new','Nové']].concat(supDefs).forEach(function(c){
       if((c[0]==='-'||c[0]==='#new')&&!cnt[c[0]])return;
       var b=document.createElement('button');b.type='button';b.className=supF===c[0]?'on':'';
       b.innerHTML=(SK[c[0]]?'<span class="dot s-'+SK[c[0]]+'"></span>':'')+esc(c[1])+' <span class="cn">'+(cnt[c[0]]||0)+'</span>';
@@ -702,11 +717,20 @@ input,select{font-size:16px;min-height:46px}
     });
     var el=$('list');el.innerHTML='';
     $('empty').hidden=arr2.length>0;
-    $('emptytx').textContent=inSec.length?'Nic nenalezeno.':'V sekci '+secName(page)+' zatím nejsou žádná jídla.';
-    $('emptyadd').hidden=!!inSec.length;
+    $('emptytx').textContent=inSec.length?'Nic nenalezeno.':(page==='archiv'?'Archiv je zatím prázdný. Sem patří jídla od ukončených dodavatelů.':'V sekci '+secName(page)+' zatím nejsou žádná jídla.');
+    $('emptyadd').hidden=!!inSec.length||page==='archiv';
     $('ftog').classList.toggle('act',!!(ff||!isNaN(pmin)||!isNaN(pmax)||s!=='new'));
     el.classList.toggle('tiles',view==='tiles');
     arr2.forEach(function(l){el.appendChild(view==='tiles'?tile(l,R[l.id]||[],P[l.id]||[],avg(l)):card(l,R[l.id]||[],P[l.id]||[],avg(l)))});
+    var an=$('archnote');an.innerHTML='';
+    if(isQs||page==='archiv')ENDED.forEach(function(sn){
+      var mv=lunches.filter(function(l){return l.supplier===sn&&secOf(l)!=='archiv'});
+      if(!mv.length)return;
+      var d=document.createElement('div');d.className='archnote';
+      d.innerHTML='<div><b>'+esc(sn)+' už nedodává.</b> <span class="meta">'+mv.length+' '+(mv.length===1?'jídlo od něj je':(mv.length<5?'jídla od něj jsou':'jídel od něj je'))+' ještě mimo archiv.</span></div>';
+      var b=document.createElement('button');b.type='button';b.textContent='Přesunout do archivu';b.onclick=function(){archiveSupplier(sn)};
+      d.appendChild(b);an.appendChild(d);
+    });
     if(!$('dsheet').hidden)refreshDetail(R,P,avg);
     var dn=$('dn');if(dn){dn.innerHTML='';inSec.slice(0,300).forEach(function(l){var o=document.createElement('option');o.value=l.name;dn.appendChild(o)})}
     renderStats(R,hasPh,avg,inSec);
@@ -736,9 +760,9 @@ input,select{font-size:16px;min-height:46px}
     h+='<div class="h2">Nejlépe hodnocená jídla</div>';
     h+=rank.length?rank.map(function(x,i){
       return '<div class="rank"><span class="n"><span class="medal'+(i<3?' m'+(i+1):'')+'">'+(i+1)+'</span></span><span class="t">'+esc(x.l.name)+(x.l.supplier?' <span class="meta">· '+esc(x.l.supplier)+'</span>':'')+'</span><span>'+stars(x.a)+' <b>'+fmt(x.a)+'</b> <span class="meta">('+x.n+')</span></span></div>'}).join(''):'<div class="meta">Zatím nic nebylo hodnoceno.</div>';
-    if(page==='qs'){
+    if(page==='qs'||page==='archiv'){
       h+='<div class="h2">Dodavatelé podle hodnocení</div>';
-      var rows=SUPN.map(function(sn){
+      var rows=SUPN.filter(function(sn){return L.some(function(l){return l.supplier===sn})||(page==='qs'&&ENDED.indexOf(sn)<0)}).map(function(sn){
         var sum=0,n=0;L.forEach(function(l){if(l.supplier===sn)(R[l.id]||[]).forEach(function(r){sum+=r.stars;n++})});
         return {sn:sn,a:n?sum/n:0,n:n};
       });
@@ -782,6 +806,20 @@ input,select{font-size:16px;min-height:46px}
     sc.scrollTop=top;
   }
   $('dx').onclick=closeDetail;$('dbg').onclick=closeDetail;
+  /* ukončený dodavatel: všechna jeho jídla se přesunou do archivu (jde vrátit zpět) */
+  async function archiveSupplier(sn){
+    var mv=lunches.filter(function(l){return l.supplier===sn&&secOf(l)!=='archiv'});
+    if(!mv.length)return;
+    var ids=mv.map(function(l){return l.id}),prev={};
+    mv.forEach(function(l){prev[l.id]=l.sec});
+    try{
+      await mutate(function(d){ids.forEach(function(id){if(d.lunches[id])d.lunches[id]=Object.assign({},d.lunches[id],{sec:'archiv'})})});
+      showUndo('Do archivu přesunuto: '+ids.length+' (dodavatel '+sn+').',function(){
+        return mutate(function(d){ids.forEach(function(id){if(!d.lunches[id])return;var o=Object.assign({},d.lunches[id]);if(prev[id]===undefined)delete o.sec;else o.sec=prev[id];d.lunches[id]=o})});
+      });
+      setPage('archiv');
+    }catch(e){msg('Přesun se nepovedl: '+er(e))}
+  }
   function isMine(r){
     if(r.uid)return r.uid===uid;
     var n=store('name');return !!(n&&slug(r.name)===slug(n));   // starší hodnocení bez podpisu: pozná se podle jména
@@ -1102,7 +1140,7 @@ input,select{font-size:16px;min-height:46px}
     var old=lunches.filter(function(x){return x.id===id})[0];
     if(!old){closeAdd();return}
     var sec=$('esec').value;
-    var patch={name:n,date:$('edate').value,price:money($('eprice').value),supplier:sec==='qs'?$('esup').value:'',sec:sec,kind:$('etype').value};
+    var patch={name:n,date:$('edate').value,price:money($('eprice').value),supplier:supOk(sec)?$('esup').value:'',sec:sec,kind:$('etype').value};
     var before=strip(old);
     closeAdd();
     try{
